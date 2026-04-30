@@ -197,6 +197,83 @@ components:
           format: base64
           type: string
       type: object
+    TrialSignRequest:
+      properties:
+        hash:
+          description: Base64-encoded pre-computed hash to sign
+          format: base64
+          type: string
+        algorithm:
+          default: RSASSA_PKCS1_V1_5_SHA_256
+          description: Signing algorithm
+          enum:
+          - RSASSA_PKCS1_V1_5_SHA_256
+          - RSASSA_PKCS1_V1_5_SHA_384
+          - RSASSA_PKCS1_V1_5_SHA_512
+          type: string
+        mode:
+          default: mock
+          description: mock returns a fixed placeholder; real uses the shared test KMS key
+          enum:
+          - mock
+          - real
+          type: string
+      required:
+      - hash
+      - algorithm
+      type: object
+    TrialSignResponse:
+      properties:
+        status:
+          type: string
+        mode:
+          enum:
+          - mock
+          - real
+          type: string
+        algorithm:
+          type: string
+        signature:
+          description: Hex-encoded signature (placeholder in mock mode, real PKCS#1 in real mode)
+          type: string
+      type: object
+    OAuthDeviceStartResponse:
+      properties:
+        user_code:
+          description: Code to display to the user (e.g. WDJB-MJHT)
+          type: string
+        verification_uri:
+          description: URL the user visits to enter the code
+          type: string
+        device_code:
+          description: Opaque code used to poll for the access token — do not display to user
+          type: string
+        interval:
+          description: Minimum seconds between poll requests
+          type: integer
+        expires_in:
+          description: Seconds until device_code expires
+          type: integer
+      type: object
+    OAuthDevicePollResponse:
+      properties:
+        status:
+          enum:
+          - pending
+          - slow_down
+          - expired
+          - denied
+          type: string
+        interval:
+          description: New polling interval (only present on slow_down)
+          type: integer
+        api_key:
+          description: API key for the registered tenant (only present on success)
+          type: string
+        tenant_id:
+          description: Tenant ID (only present on success)
+          type: string
+      type: object
   securitySchemes:
     awsSigv4:
       description: AWS Signature Version 4 authentication
@@ -493,13 +570,183 @@ paths:
       summary: Sign a hash with policy evaluation
       tags:
       - Signing
+  /trial/sign:
+    post:
+      description: >
+        Sandbox signing endpoint — no account or API key required. Use this to
+        explore the signing workflow before creating a tenant.
+
+        Two modes controlled by the `mode` field:
+
+        - **mock** (default): returns a fixed placeholder signature instantly, no KMS call.
+          The response signature is always the same regardless of input.
+
+        - **real**: signs using a shared RSA-2048 test key in KMS. The private key is
+          publicly available at docs.leftcoastlogics.com/trial-test-key.pem so you can
+          verify the signature offline. All trial customers share this key.
+
+        Rate limited to 10 requests per hour per IP. Not billed, not logged.
+      operationId: trial_sign
+      requestBody:
+        content:
+          application/json:
+            examples:
+              mock:
+                summary: Mock mode (default)
+                value:
+                  hash: LCa0a2j_xo_5m0U8HTBx40y-ztLk-fKv5s3P0H0P1C0=
+                  algorithm: RSASSA_PKCS1_V1_5_SHA_256
+              real:
+                summary: Real KMS mode
+                value:
+                  hash: LCa0a2j_xo_5m0U8HTBx40y-ztLk-fKv5s3P0H0P1C0=
+                  algorithm: RSASSA_PKCS1_V1_5_SHA_256
+                  mode: real
+            schema:
+              $ref: '#/components/schemas/TrialSignRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrialSignResponse'
+          description: Signature returned (placeholder in mock mode, real in real mode)
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Missing or invalid field
+        '429':
+          description: Rate limit exceeded (10 req/hour per IP)
+      summary: Try signing without an account
+      tags:
+      - Trial Sandbox
+  /oauth/start:
+    get:
+      description: Redirects the browser to GitHub's OAuth authorization page. Use this as the href for your "Sign in with GitHub" button.
+      operationId: oauth_start
+      responses:
+        '302':
+          description: Redirect to GitHub authorize URL
+      summary: Begin GitHub OAuth sign-in
+      tags:
+      - Authentication
+  /oauth/callback:
+    get:
+      description: >
+        GitHub redirects here after the user approves access. Exchanges the
+        authorization code for an access token, fetches the GitHub user profile,
+        auto-registers a tenant on first login, generates an API key, and
+        redirects to the dashboard with the key as a query parameter.
+      operationId: oauth_callback
+      parameters:
+      - in: query
+        name: code
+        required: true
+        schema:
+          type: string
+        description: Authorization code from GitHub
+      responses:
+        '302':
+          description: Redirect to dashboard with token query parameter
+        '400':
+          description: Missing or invalid code
+      summary: GitHub OAuth callback
+      tags:
+      - Authentication
+  /oauth/device/start:
+    post:
+      description: >
+        Initiates the GitHub Device Flow for CLI and non-browser clients.
+        Returns a user code and verification URL to display to the user.
+        The user visits the URL and enters the code in their browser.
+        Poll `/oauth/device/poll` with the returned `device_code` until authorized.
+      operationId: oauth_device_start
+      responses:
+        '200':
+          content:
+            application/json:
+              example:
+                user_code: WDJB-MJHT
+                verification_uri: https://github.com/login/device
+                device_code: 3584d83530557fdd1f46af8289938c8ef79f9dc5
+                interval: 5
+                expires_in: 900
+              schema:
+                $ref: '#/components/schemas/OAuthDeviceStartResponse'
+          description: Device code and user instructions
+      summary: Begin GitHub Device Flow (CLI)
+      tags:
+      - Authentication
+  /oauth/device/poll:
+    post:
+      description: >
+        Poll this endpoint with the `device_code` from `/oauth/device/start`
+        at the interval specified in that response. Returns 202 while the user
+        hasn't approved yet. Returns the API key on success.
+
+        Error responses:
+
+        - **202 pending** — user hasn't approved yet, keep polling
+        - **429 slow_down** — poll too fast; wait `interval` seconds before retrying
+        - **410 expired** — code expired, restart with `/oauth/device/start`
+        - **403 denied** — user cancelled, do not retry
+      operationId: oauth_device_poll
+      parameters:
+      - in: query
+        name: device_code
+        required: true
+        schema:
+          type: string
+        description: Device code from /oauth/device/start
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthDevicePollResponse'
+          description: Authorization complete — contains api_key and tenant_id
+        '202':
+          content:
+            application/json:
+              example:
+                status: pending
+              schema:
+                $ref: '#/components/schemas/OAuthDevicePollResponse'
+          description: Still waiting for user approval
+        '403':
+          content:
+            application/json:
+              example:
+                status: denied
+              schema:
+                $ref: '#/components/schemas/OAuthDevicePollResponse'
+          description: User denied access
+        '410':
+          content:
+            application/json:
+              example:
+                status: expired
+              schema:
+                $ref: '#/components/schemas/OAuthDevicePollResponse'
+          description: Device code expired
+        '429':
+          content:
+            application/json:
+              example:
+                status: slow_down
+                interval: 10
+              schema:
+                $ref: '#/components/schemas/OAuthDevicePollResponse'
+          description: Polling too fast
+      summary: Poll for device flow authorization
+      tags:
+      - Authentication
 servers:
 - description: Production signing service
-  url: https://signing.api.example.com
-  variables:
-    region:
-      default: us-east-1
-      description: AWS region
+  url: https://sign.leftcoastlogics.com
 - description: Local development server
   url: http://localhost:3001
 tags:
@@ -515,4 +762,8 @@ tags:
   name: Key Management
 - description: Policy exception management
   name: Policy Exceptions
+- description: No-account sandbox for exploring the signing workflow
+  name: Trial Sandbox
+- description: GitHub OAuth sign-in and device flow
+  name: Authentication
 

@@ -525,6 +525,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#trial-sandbox-no-account-required" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trial Sandbox (no account required)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#authentication" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -536,10 +547,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#request-format" class="md-nav__link">
+  <a href="#production-request-format" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Request Format
+        Production Request Format
       
     </span>
   </a>
@@ -790,6 +801,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#trial-sandbox-no-account-required" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trial Sandbox (no account required)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#authentication" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -801,10 +823,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#request-format" class="md-nav__link">
+  <a href="#production-request-format" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Request Format
+        Production Request Format
       
     </span>
   </a>
@@ -876,27 +898,54 @@
 <p><a href="../redoc-standalone.html">Open ReDoc →</a></p>
 <p>The documentation shows all available endpoints, request/response schemas, and examples.</p>
 <h2 id="quick-reference">Quick Reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
+<h3 id="trial-sandbox-no-account-required">Trial Sandbox (no account required)<a class="headerlink" href="#trial-sandbox-no-account-required" title="Permanent link">&para;</a></h3>
+<p>Try the signing workflow before creating an account:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://sign.leftcoastlogics.com/trial/sign<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">&quot;Content-Type: application/json&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">&#39;{&quot;hash&quot;:&quot;LCa0a2j_xo_5m0U8HTBx40y-ztLk-fKv5s3P0H0P1C0=&quot;,&quot;algorithm&quot;:&quot;RSASSA_PKCS1_V1_5_SHA_256&quot;}&#39;</span>
+</code></pre></div>
+<p>Add <code>"mode":"real"</code> to get a real PKCS#1 signature from a shared test KMS key. The private key is published at <a href="https://docs.leftcoastlogics.com/trial-test-key.pem">docs.leftcoastlogics.com/trial-test-key.pem</a> so you can verify it offline.</p>
 <h3 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h3>
-<p>All requests must be signed using <strong>AWS Signature Version 4 (SigV4)</strong> authentication. Include an <code>Authorization</code> header with the request.</p>
-<h3 id="request-format">Request Format<a class="headerlink" href="#request-format" title="Permanent link">&para;</a></h3>
-<p>All requests use JSON with a required <code>action</code> field:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;action&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sign&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">&quot;tenant_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;my-tenant&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">&quot;hash&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;base64-encoded-hash&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">&quot;sbom&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">}</span>
+<p>Production endpoints require an API key obtained via GitHub OAuth sign-in. Include it as a Bearer token:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="err">Authorization: Bearer &lt;your-api-key&gt;</span>
+</code></pre></div>
+<p><strong>Sign in (browser):</strong> redirect to <code>GET /oauth/start</code></p>
+<p><strong>Sign in (CLI/device flow):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Step 1: get user code</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://sign.leftcoastlogics.com/oauth/device/start
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Step 2: visit verification_uri and enter user_code in browser</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># Step 3: poll until approved</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">&quot;https://sign.leftcoastlogics.com/oauth/device/poll?device_code=&lt;code&gt;&quot;</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="c1"># → returns {api_key, tenant_id} when authorized</span>
+</code></pre></div>
+<h3 id="production-request-format">Production Request Format<a class="headerlink" href="#production-request-format" title="Permanent link">&para;</a></h3>
+<p>All production requests use JSON with a required <code>action</code> field:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">&quot;action&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sign&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">&quot;tenant_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;my-tenant&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">&quot;hash&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;base64-encoded-hash&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">&quot;sbom&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">}</span>
 </code></pre></div>
 <h3 id="available-actions">Available Actions<a class="headerlink" href="#available-actions" title="Permanent link">&para;</a></h3>
+<p><strong>Signing:</strong></p>
 <ul>
 <li><strong>sign</strong> - Sign a hash with policy evaluation</li>
 <li><strong>pkcs11_sign</strong> - Sign using PKCS#11-compatible algorithm selection</li>
 <li><strong>approve_sign</strong> - Approve a pending signature request</li>
+</ul>
+<p><strong>Tenant &amp; Key Management:</strong></p>
+<ul>
 <li><strong>create_tenant</strong> - Create a new tenant with KMS key</li>
 <li><strong>rotate_key</strong> - Rotate tenant's signing key</li>
+<li><strong>get_public_key</strong> - Retrieve tenant's public key</li>
 <li><strong>get_import_params</strong> - Get parameters for external key import</li>
 <li><strong>import_key</strong> - Import externally-generated key material</li>
-<li><strong>get_public_key</strong> - Retrieve tenant's public key</li>
+</ul>
+<p><strong>Policy:</strong></p>
+<ul>
 <li><strong>create_exception</strong> - Create a policy exception</li>
 <li><strong>list_exceptions</strong> - List policy exceptions</li>
 <li><strong>revoke_exception</strong> - Revoke a policy exception</li>
@@ -911,9 +960,11 @@
 </ul>
 <h2 id="openapi-specification">OpenAPI Specification<a class="headerlink" href="#openapi-specification" title="Permanent link">&para;</a></h2>
 <p>The full OpenAPI 3.0.0 specification is available at <a href="/api/openapi.yml">/api/openapi.yml</a>.</p>
-<p>You can view it in:
-- <a href="/api/swagger/">Swagger UI</a> (interactive testing)
-- <a href="/api/redoc/">ReDoc</a> (browsable reference)</p>
+<p>You can view it in:</p>
+<ul>
+<li><a href="/api/swagger/">Swagger UI</a> (interactive testing)</li>
+<li><a href="/api/redoc/">ReDoc</a> (browsable reference)</li>
+</ul>
 
 
 
